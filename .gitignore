@@ -1,0 +1,22 @@
+# Virtual Eyewear Try-On - Git Ignore
+venv/
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Gradio / Local Outputs
+outputs/
+flagged/
+.gradio/
+
+# Models (avoid uploading large binary models)
+models/
+*.task
+*.bin
+*.pth
+*.onnx
+
+# OS specific
+.DS_Store
+Thumbs.db
