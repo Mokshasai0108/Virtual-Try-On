@@ -174,14 +174,22 @@ def estimate_depth(image: Image.Image) -> Image.Image:
 # VRAM helpers
 # ─────────────────────────────────────────────────────────────────────────────
 
+# def _optimise(pipe):
+#     pipe.enable_sequential_cpu_offload()
+#     pipe.enable_attention_slicing(1)
+#     try:
+#         pipe.enable_xformers_memory_efficient_attention()
+#         logger.info("xformers enabled")
+#     except Exception:
+#         pass
+#     return pipe
+
 def _optimise(pipe):
+    # For newer PyTorch (2.0+), SDPA is used by default and is very efficient.
+    # We use sequential_cpu_offload for 4GB VRAM support.
     pipe.enable_sequential_cpu_offload()
-    pipe.enable_attention_slicing(1)
-    try:
-        pipe.enable_xformers_memory_efficient_attention()
-        logger.info("xformers enabled")
-    except Exception:
-        pass
+    # pipe.enable_attention_slicing(1) # SDPA usually doesn't need this
+    logger.info("Using SDPA (torch.nn.functional.scaled_dot_product_attention) for optimization")
     return pipe
 
 # ─────────────────────────────────────────────────────────────────────────────

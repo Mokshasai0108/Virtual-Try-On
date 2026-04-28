@@ -1,13 +1,28 @@
 # 🕶️ Virtual Eyewear Try-On System
 
-> Realistic eyewear try-on using **Stable Diffusion 2 Inpainting** + **ControlNet** + **Eyewear LoRA**  
-> Optimised for **4 GB VRAM** · MediaPipe face alignment · Gradio UI
+![Python](https://img.shields.io/badge/python-3.9+-blue.svg)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-ee4c2c.svg)
+![Gradio](https://img.shields.io/badge/UI-Gradio-ff69b4.svg)
+![Stable Diffusion](https://img.shields.io/badge/AI-Stable%20Diffusion%202-blueviolet.svg)
+
+> Realistic eyewear try-on using **Stable Diffusion 2 Inpainting**, **ControlNet (Depth)**, and **Eyewear LoRA**.
+> Optimised for **4 GB VRAM** with MediaPipe face alignment and a Gradio web interface.
 
 ---
 
-## System Architecture
+## 📸 Key Features
 
-```
+- **High-Fidelity Inpainting**: Uses Stable Diffusion 2 Inpainting fused with a custom Eyewear LoRA to generate realistic lighting, shadows, and reflections.
+- **Precision Alignment**: Leverages MediaPipe FaceMesh (478 landmarks) for exact geometric placement of frames before diffusion, preventing hallucinations.
+- **Low VRAM Optimised**: Runs on as little as 4 GB VRAM using attention slicing, `xformers`, and sequential CPU offloading.
+- **CPU Fallback**: Can run completely without a GPU (though slower) or in a zero-diffusion "geometric only" mode for instant previews.
+- **Web UI & CLI**: Easy-to-use Gradio web interface alongside a powerful Command Line Interface for batch processing.
+
+---
+
+## 🏗 System Architecture
+
+```text
 Face Image ──┐
              ├─→ MediaPipe FaceMesh ──→ Geometric Alignment ──→ Mask Gen
 Eyewear PNG ─┘        (478 landmarks)    (scale/rotate/translate)
@@ -25,7 +40,7 @@ Eyewear PNG ─┘        (478 landmarks)    (scale/rotate/translate)
 
 ---
 
-## Hardware Requirements
+## 💻 Hardware Requirements
 
 | Resource | Minimum | Recommended |
 |----------|---------|-------------|
@@ -38,36 +53,42 @@ Eyewear PNG ─┘        (478 landmarks)    (scale/rotate/translate)
 
 ---
 
-## Quick Start
+## 🚀 Quick Start
 
-### 1. Quick Start (Windows)
+### 1. Installation
 
-Open PowerShell in the project directory and run:
+**Windows:**
+Open PowerShell in the project directory and run the automated setup script:
 
 ```powershell
 Set-ExecutionPolicy Bypass -Scope Process -Force
 .\setup.ps1
 ```
 
-This script will:
+**Linux / macOS:**
+Run the shell script:
+
+```bash
+bash setup.sh
+```
+
+These scripts will automatically:
 - Create a virtual environment (`venv`)
-- Install PyTorch (with CUDA 11.8 support if GPU is detected)
+- Install PyTorch (with CUDA support if a GPU is detected)
 - Download sample eyewear assets and face portraits
 - Organize the project structure
 
-### 2. Run the Gradio UI
+### 2. Launch the Web UI
 
+**Windows (Shortcut):**
+Simply double-click `run.bat` to activate the environment and start the app.
+
+**Manual Launch (All Platforms):**
 ```bash
 # Activate the environment
-.\venv\Scripts\activate
+# Windows: .\venv\Scripts\activate
+# Linux/macOS: source venv/bin/activate
 
-# Launch the UI
-python app.py
-```
-
-### 2. Run the Gradio UI
-
-```bash
 # Full diffusion mode (first run downloads ~5 GB of models)
 python app.py
 
@@ -83,7 +104,9 @@ python app.py --share
 
 Open **http://localhost:7860** in your browser.
 
-### 3. CLI usage
+### 3. Command Line Interface (CLI)
+
+You can bypass the UI and generate images directly from the terminal:
 
 ```bash
 python src/tryon_system.py \
@@ -103,34 +126,28 @@ python src/tryon_system.py \
 
 ---
 
-## How It Works
+## 🧠 How It Works
 
 ### Step 1 — Face Landmark Extraction (MediaPipe)
-
-- Detects **478 facial landmarks** using `mediapipe.FaceMesh`
-- Extracts: pupil centres · eye corners · brow outline · nose bridge
+- Detects **478 facial landmarks** using `mediapipe.FaceMesh`.
+- Extracts precise coordinates for the pupil centres, eye corners, brow outline, and nose bridge.
 
 ### Step 2 — Geometric Alignment (Critical)
-
-Before any diffusion, the eyewear is **precisely placed** using:
-
-```
+Before any diffusion occurs, the eyewear is **precisely placed** on the face using trigonometry:
+```text
 scale     = inter-pupil distance / eyewear lens span
-rotation  = −arctan2(right_eye_y − left_eye_y, Δx)   # head tilt
+rotation  = −arctan2(right_eye_y − left_eye_y, Δx)   # accounts for head tilt
 position  = nose_bridge_top (landmark 168)
 ```
-
-This prevents the diffusion model from hallucinating frame placement.
+This physical anchoring prevents the diffusion model from guessing where the glasses should go.
 
 ### Step 3 — Mask Generation
-
-A soft elliptical mask covers the eye + nose-bridge region:
-- Based on landmark positions (no SAM needed)
-- Gaussian-blurred edges for smooth blending
-- Dilated by 1.4× to include brow and side-frame areas
+A soft elliptical mask covers the eye and nose-bridge region:
+- Based on physical landmark positions (no segment-anything-model needed).
+- Gaussian-blurred edges for smooth blending.
+- Dilated by 1.4× to include brow and side-frame areas.
 
 ### Step 4 — Diffusion Inpainting
-
 ```python
 pipe = StableDiffusionControlNetInpaintPipeline(
     base_model  = "stabilityai/stable-diffusion-2-inpainting",
@@ -138,32 +155,31 @@ pipe = StableDiffusionControlNetInpaintPipeline(
 )
 pipe.load_lora_weights("n1x-ax/flux-glasses-vton")
 ```
-
-The **geometric composite** is used as `init_image` with `strength=0.75`,
-so diffusion *refines* the overlay rather than generating from noise.
+The **geometric composite** is used as the `init_image` with `strength=0.75`, meaning diffusion *refines* the overlay (adding shadows and reflections) rather than generating eyewear from scratch.
 
 ### Step 5 — VRAM Optimisations
-
+To fit within 4 GB of VRAM, the pipeline applies several aggressive memory-saving techniques:
 ```python
-pipe.enable_sequential_cpu_offload()   # layers live on CPU, move to GPU one at a time
-pipe.enable_attention_slicing(1)       # chunk attention computation
+pipe.enable_sequential_cpu_offload()   # loads layers to GPU one at a time
+pipe.enable_attention_slicing(1)       # chunks attention computation
 pipe.enable_xformers_memory_efficient_attention()
 # torch_dtype=torch.float16 throughout
 ```
 
 ---
 
-## Project Structure
+## 📁 Project Structure
 
-```
+```text
 eyewear-tryon/
 ├── app.py                      # Gradio UI (main entry point)
 ├── requirements.txt
+├── setup.ps1 / setup.sh        # Environment setup scripts
+├── run.bat                     # Windows quick-launcher
 ├── assets/
 │   └── eyewear/                # Catalogue PNG files (transparent bg)
 │       ├── wayfarer.png
-│       ├── aviator.png
-│       └── round_gold.png
+│       └── aviator.png
 ├── outputs/                    # Saved results
 └── src/
     ├── face_processor.py       # MediaPipe + mask generation
@@ -174,91 +190,32 @@ eyewear-tryon/
 
 ---
 
-## Adding Eyewear to the Catalogue
+## 👓 Adding Eyewear to the Catalogue
 
-Drop any **RGBA PNG** with a transparent background into `assets/eyewear/`.  
-File name becomes the display label (underscores → spaces).
+Drop any **RGBA PNG** with a transparent background into the `assets/eyewear/` folder.
+The file name automatically becomes the display label in the UI (underscores are converted to spaces).
 
-```bash
+```text
 assets/eyewear/
 ├── slim_wire_frame.png      → "Slim Wire Frame"
 ├── oversized_round.png      → "Oversized Round"
 └── cat_eye_tortoise.png     → "Cat Eye Tortoise"
 ```
 
-Free sources:
+> **Note on Backgrounds**: Glasses must have a transparent background to work correctly. If your glasses have a solid white background, run the included `fix_transparency.py` script to automatically convert it to transparency!
+
+**Free sources for frames:**
 - [OpenMoji](https://openmoji.org/) — SVG → PNG
-- [Freepik](https://www.freepik.com/) — search "glasses PNG transparent"
+- [Freepik](https://www.freepik.com/) — Search "glasses PNG transparent"
 - [ClipArtKey](https://www.clipartkey.com/)
 
 ---
 
-## Performance Benchmarks
+## ⏱ Performance Benchmarks
 
-| Setup | Steps | Time (approx) |
-|-------|-------|----------------|
-| RTX 3060 (6 GB) + xformers | 25 | ~18 s |
-| GTX 1660 Ti (4 GB) + xformers | 25 | ~35 s |
-| GTX 1660 Ti (4 GB) no xformers | 25 | ~55 s |
-| CPU only (no GPU) | 15 | ~8 min |
-
----
-
-## Diffusion Prompt
-
-```
-photorealistic portrait of a person wearing {frame_type} glasses,
-perfect fit on face, natural studio lighting, realistic lens reflections,
-subtle frame shadows, high detail, 8k
-
-Negative: blurry, cartoon, painting, deformed glasses, floating glasses,
-          bad anatomy, distorted face, ugly, low quality, watermark
-```
-
-`frame_type` is auto-detected from eyewear aspect ratio:
-`slim rectangular` · `rectangular` · `round` · `oversized square`
-
----
-
-## Optional LoRA Training
-
-Skip this initially — the pretrained LoRA works well.
-
-If you want to fine-tune on your own glasses dataset:
-
-```bash
-pip install bitsandbytes datasets
-
-accelerate launch train_lora.py \
-  --model_name_or_path stabilityai/stable-diffusion-2-inpainting \
-  --train_data_dir      ./glasses_dataset \
-  --output_dir          ./lora_weights \
-  --num_train_epochs    4 \
-  --learning_rate       1e-4 \
-  --rank                4 \
-  --mixed_precision     fp16
-```
-
-Use the [STRAT-glasses](https://huggingface.co/datasets/strat-glasses) dataset.
-
----
-
-## Troubleshooting
-
-| Issue | Fix |
-|-------|-----|
-| CUDA out of memory | Reduce `--steps` to 15; ensure xformers installed |
-| No face detected | Use a clearer frontal face image; increase lighting |
-| Glasses floating | Check that eyewear PNG has transparent (not white) background |
-| Slow on CPU | Add `--no-diffusion` for instant geometric preview |
-| LoRA load error | Check `peft` is installed: `pip install peft` |
-
----
-
-## Credits
-
-- **Base pipeline**: [GemFit](https://github.com/RauhanAhmed/GemFit) (adapted for eyewear)
-- **Diffusion**: [HuggingFace Diffusers](https://github.com/huggingface/diffusers)
-- **ControlNet**: [lllyasviel/ControlNet](https://github.com/lllyasviel/ControlNet)
-- **Eyewear LoRA**: [n1x-ax/flux-glasses-vton](https://huggingface.co/n1x-ax/flux-glasses-vton)
-- **Face Mesh**: [Google MediaPipe](https://mediapipe.dev/)
+| Hardware Setup                  | Steps | Approx. Time |
+|---------------------------------|-------|--------------|
+| RTX 3060 (6 GB) + xformers      | 25    | ~18 s        |
+| GTX 1660 Ti (4 GB) + xformers   | 25    | ~35 s        |
+| GTX 1660 Ti (4 GB) no xformers  | 25    | ~55 s        |
+| CPU only (no GPU)               | 15    | ~8 min       |

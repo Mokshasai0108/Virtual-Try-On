@@ -94,34 +94,61 @@ def run_tryon(face_image, eyewear_upload, catalogue_choice,
 CSS = """
 :root{--brand:#6c63ff;--gold:#f4c542;--bg:#0d0d14;--mid:#1a1a2e;--txt:#e8e8f0}
 body,.gradio-container{background:var(--bg)!important;color:var(--txt)!important}
+
 .hdr{text-align:center;padding:1.6rem 1rem .4rem}
-.hdr h1{font-size:2.1rem;font-weight:800;letter-spacing:-.03em;
-  background:linear-gradient(135deg,var(--brand),var(--gold));
-  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+
+.hdr h1{
+  font-size:2.1rem;
+  font-weight:800;
+  letter-spacing:-.03em;
+  color:#8888aa; /* matched with <p> */
+}
+
 .hdr p{color:#8888aa;font-size:.88rem}
-.card{background:var(--mid)!important;border:1px solid #2a2a45!important;
-  border-radius:14px!important;padding:1rem!important}
-button.go{background:linear-gradient(135deg,var(--brand),#9b59b6)!important;
-  border:none!important;border-radius:10px!important;font-weight:700!important;
-  font-size:1rem!important;padding:.7rem 1.8rem!important}
-.explain{background:#111128;border:1px solid #2a2a55;border-radius:10px;
-  padding:.9rem 1.1rem;font-size:.83rem;color:#aaaacc;line-height:1.8}
-.explain b{color:#f4c542} .explain code{color:#6c63ff;font-size:.8rem}
+
+.card{
+  background:var(--mid)!important;
+  border:1px solid #2a2a45!important;
+  border-radius:14px!important;
+  padding:1rem!important
+}
+
+button.go{
+  background:linear-gradient(135deg,var(--brand),#9b59b6)!important;
+  border:none!important;
+  border-radius:10px!important;
+  font-weight:700!important;
+  font-size:1rem!important;
+  padding:.7rem 1.8rem!important
+}
+
+.explain{
+  background:#111128;
+  border:1px solid #2a2a55;
+  border-radius:10px;
+  padding:.9rem 1.1rem;
+  font-size:.83rem;
+  color:#aaaacc;
+  line-height:1.8
+}
+
+.explain b{color:#f4c542}
+.explain code{color:#6c63ff;font-size:.8rem}
 """
 
 EXPLAIN = """
 <div class="explain">
-<b>🧠 How this works (v3 — real try-on, not overlay)</b><br>
-<b>Geometric preview</b> = fast landmark overlay so you can check placement<br>
-<b>Diffusion result</b> = SD1.5 inpainting draws the glasses <i>onto your face</i> from scratch:<br>
-&nbsp;&nbsp;• Init image = your <b>original clean face</b> (not the sticker)<br>
-&nbsp;&nbsp;• Mask = eye region only<br>
-&nbsp;&nbsp;• IP-Adapter = eyewear PNG injected into cross-attention (model sees what glasses look like)<br>
-&nbsp;&nbsp;• Strength 0.95–0.99 = model <b>regenerates</b> the eye region, not just refines<br>
-&nbsp;&nbsp;• Result blended back → your skin/hair stays identical, only glasses region changes<br>
-<b>Tip:</b> use the geometric preview to nail alignment first, then run diffusion once.
-</div>
-"""
+ <b>🧠 How this works</b><br>
+ <b>Geometric preview</b> = fast landmark overlay so you can check placement<br>
+ <b>Diffusion result</b> = SD1.5 inpainting draws the glasses <i>onto your face</i> from scratch:<br>
+ &nbsp;&nbsp;• Init image = your <b>original clean face</b> (not the sticker)<br>
+ &nbsp;&nbsp;• Mask = eye region only<br>
+ &nbsp;&nbsp;• IP-Adapter = eyewear PNG injected into cross-attention (model sees what glasses look like)<br>
+ &nbsp;&nbsp;• Strength 0.95–0.99 = model <b>regenerates</b> the eye region, not just refines<br>
+ &nbsp;&nbsp;• Result blended back → your skin/hair stays identical, only glasses region changes<br>
+ <b>Tip:</b> use the geometric preview to nail alignment first, then run diffusion once.
+ </div>
+ """
 
 with gr.Blocks(css=CSS, title="Virtual Eyewear Try-On v3") as demo:
     gr.HTML('<div class="hdr"><h1>🕶️ Virtual Eyewear Try-On</h1>'
